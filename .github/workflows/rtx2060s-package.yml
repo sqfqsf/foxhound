@@ -1,0 +1,57 @@
+name: Build RTX 2060 SUPER Windows package
+
+on:
+  push:
+    branches: [spyfish-rtx2060s-tune, spyfish-root-engine]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Install pinned Rust toolchain
+        shell: pwsh
+        run: rustup toolchain install
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run workspace tests
+        shell: pwsh
+        run: cargo test --workspace --locked
+
+      - name: Build launcher and optimized compatibility layer
+        shell: pwsh
+        run: .\scripts\build-launcher.ps1 -Package
+
+      - name: Verify package exists and calculate SHA-256
+        shell: pwsh
+        run: |
+          $zip = "target\foxhound-windows-x64.zip"
+          if (-not (Test-Path $zip)) { throw "Package not found: $zip" }
+          $item = Get-Item $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
+          "Package: $($item.FullName)"
+          "Size: $($item.Length) bytes"
+          "SHA-256: $hash"
+
+      - name: Upload launch-ready ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: foxhound-rtx2060s-root-engine-experimental
+          path: target/foxhound-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14

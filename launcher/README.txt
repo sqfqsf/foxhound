@@ -1,85 +1,109 @@
-Foxhound (pre-release)
-======================
+Foxhound 0.8.2.2 — RTX 2060 SUPER root-engine experiment
+========================================================
 
-A compatibility layer that runs one Xbox Series title on Windows.
-No game files are included, and none will be: bring your own copy.
+An experimental fork of Foxhound v0.8.2. It contains actual engine-level
+changes to the D3D12 submission pipeline and guarded-memory fault path, not
+only launcher presets. It contains no game files, title assets, product keys,
+or NVIDIA Streamline SDK. Use only with your own legally obtained game files.
 
-What you need
--------------
-- Your own copy of the title (its folder with the .exe).
-- Windows 11, 64-bit (Windows 10's Direct3D 12 lacks Shader Model 6.6; the
-  program says so and stops), a DirectX 12 graphics card with current drivers.
-- 32 GB of RAM (the tested run has 27 GB committed: keep the page file on), an
-  SSD for the title's files.
-- 12 GB of video memory for the Series X profile at 1440p. Less: choose the
-  Series S profile ("1080p class").
-- Only for DLSS: NVIDIA's Streamline SDK, downloaded by you from NVIDIA
-  (github.com/NVIDIA-RTX/Streamline, a release .zip; its licence does not let
-  it be shipped here).
+Hardware target
+---------------
+- NVIDIA GeForce RTX 2060 SUPER 8 GB.
+- Intel Core i5-9600KF, 6 cores / 6 threads.
+- 20 GB physical RAM.
+- Windows 10/11 64-bit with a current NVIDIA driver.
+- 1080p-class Series S profile, DLSS Performance, frame generation off.
 
-Tested on one PC only: RTX 4070 SUPER 12 GB, Ryzen 7 7800X3D, 32 GB RAM,
-Windows 11, 1440p, Series X profile, DLSS Quality.
+Engine changes in this experimental build
+------------------------------------------
+1. GPU read-back work can use a dedicated D3D12 copy queue rather than the
+   graphics queue. This allows results to be fetched alongside later draw
+   submissions instead of sitting behind them.
+2. Submission preparation and submission sending can run on separate threads.
+   The next submission can be prepared while the previous one is being sent.
+   It is enabled only when Foxhound's relay path, send buffers and copy queue
+   are all available. If a prerequisite is missing, Foxhound uses its
+   original single-threaded path.
+3. Guarded-memory write faults use the engine's lock-free opening path by
+   default. The existing locked fallback remains for aliases/protection
+   transitions that cannot safely use the lock-free path.
+4. Copy-back landing uses two worker lanes by default on a six-logical-thread
+   CPU instead of the previous serial setting. Larger CPUs scale to at most
+   four lanes. Set VICTORY_LAND_THREADS=1 to restore serial landing or choose
+   another explicit worker count.
+
+These changes target CPU/GPU overlap, copy-back parallelism and synchronization overhead. They are
+not a promise of a 2x FPS increase. They are based on optimization paths
+already present in the upstream source but previously opt-in; this fork
+changes their production defaults. They have passed the build's automated
+tests only when the corresponding workflow reports success. They have not
+yet been benchmarked against the official build on the target PC.
+
+Rollback switches
+-----------------
+The launcher F1 menu's Further switches field accepts one NAME=value per
+line. To disable any experimental path:
+- VICTORY_SUBMIT_SPLIT=0
+- VICTORY_RELAY_COPY=0
+- VICTORY_FAULT_UNLOCKED=0
+
+Remove the lines or set them to 0 and restart the game to return those paths
+to their previous defaults. If the game crashes, shows corrupted frames or
+has worse frame pacing, disable the switches one at a time and report the
+newest log from:
+%LOCALAPPDATA%\foxhound-rtx2060s\logs
+
+Recommended graphics settings
+------------------------------
+- Resolution: 1080p class, Series S profile.
+- DLSS: Performance (50% internal resolution). Requires NVIDIA Streamline
+  SDK 2.14.16, obtained separately from NVIDIA.
+- Frame Generation: Off (RTX 2060 SUPER does not support DLSS Frame Generation).
+- VRAM limit: Auto.
+- Texture loading: Auto (all detail). Do not use detail-on-demand as a
+  default workaround: it can leave textures blurry or missing.
+- Water: No dark patches (faster in water scenes, but darker/bluer water).
+- Frame-rate target: game's own 30 fps. Choosing 40/60 does not make the
+  compatibility layer render that quickly.
+- Process priority: Normal.
+
+Memory limitations
+------------------
+The project documents approximately 52 GB of combined RAM and page-file
+commit capacity for its tested workload. This PC has 20 GB of physical RAM,
+so the launcher may warn unless Windows has enough page-file commit capacity.
+A page file is only an allocation limit; it does not replace physical RAM or
+directly improve FPS. Paging heavily to the HDD can make frame pacing worse.
+Keep the Windows page file enabled, but do not expect it to create RAM.
+
+Performance reference and expectations
+---------------------------------------
+A community 57-minute RTX 2060 SUPER test with an i5-10600K and 32 GB RAM
+reported 11.76 warm average rendered FPS and 10.21 FPS in heavy scenes on
+Series S / DLSS Performance / Frame Generation off. That CPU and RAM
+configuration are stronger than this PC. This is a reference, not a promise
+for this experimental build. A 2x improvement has not been demonstrated.
 
 Start
 -----
-1. Unpack the .zip anywhere. Keep Foxhound.exe and victory.exe together.
-2. Start Foxhound.exe. Windows may warn about an unknown publisher (the
-   programs are not signed): "More info" > "Run anyway". You can build both
-   programs yourself from the source instead (see the repository's README).
-3. First start: choose the folder that holds your copy of the title. This is
-   asked once. A shortcut "Foxhound" is put on the desktop.
-   "Cache folder" (optional): where the translated shaders and compiled
-   pipelines are kept (several GB). The default is on drive C:; choose a
-   folder on another drive if C: is short of room. They are made again
-   there on the next start.
-4. Choose your settings and press Play.
-   "Recommended settings" (top right) checks this PC: graphics card and
-   its memory, monitor resolution and refresh rate, RAM, processor threads
-   and Windows' GPU scheduling. It shows what it found and what it would
-   set, and sets it only if you agree. Measured on one PC (RTX 4070 SUPER
-   12 GB, 1440p); for other hardware its choices are rules, not tests.
-   - First time, and after an update of Foxhound: the title's shaders are
-     translated behind a loading screen (2 to 5 minutes).
-   - Every time: the pipelines earlier runs asked for are compiled (seconds;
-     minutes after an update of Foxhound or of the graphics driver).
-   - The first time you reach a scene, its pipelines are compiled while you
-     play (short hitches). They are remembered; the next start compiles them
-     ahead.
-5. While playing, F1 opens the settings. Each one says whether it takes
-   effect "at once" or "after restart". "Controls", "Restart the game" and
-   "Quit the game" are there too.
-
-Controls
---------
-A gamepad works. For keyboard and mouse, "Controls" in the launcher or the F1
-menu gives every pad function two keys or mouse buttons and sets mouse look
-(on/off, sensitivity, invert). Changes apply at once. Defaults: WASD move,
-mouse or IJKL look, Enter or Space = A, Backspace = B, X = X, Y = Y,
-Esc = Menu, Tab = View, Q/E = bumpers, right/left mouse button or Z/C =
-left/right trigger, F or Shift = left stick press, H or middle button = right
-stick press, arrow keys = d-pad.
-
-Settings
---------
-Resolution       1080p class = Series S profile (lightest, no DLSS);
-                 1440p or 4K = Series X profile.
-DLSS             Off / DLAA / Quality / Balanced / Performance. NVIDIA only,
-                 needs the Streamline folder.
-Frame Generation RTX 40 or later, with DLSS. Experimental.
-Display          Fullscreen (borderless) / borderless window / window.
-VRAM limit       The most video memory the layer plans with. Auto = what
-                 Windows reports for your card.
-Texture loading  All detail loaded (12 GB or more) / detail on demand.
-Frame rate       The title's own 30 fps / a 60 fps target (experimental).
-Process priority Normal / above normal / high.
-Further switches One NAME=value a line; see the repository's README.
+1. Extract this ZIP into a new folder. Keep Foxhound.exe and victory.exe
+   together. Do not overwrite the official installation.
+2. Start Foxhound.exe. Windows may warn that the unsigned programs are from
+   an unknown publisher; verify the archive came from the intended build.
+3. Choose the folder containing your own game executable.
+4. Check the settings above and press Play. Set the Streamline folder in the
+   launcher if DLSS is unavailable.
+5. First launch translates shaders and compiles pipelines. Some scene
+   compilation can cause temporary slowdowns or missing objects.
 
 Where things are
 ----------------
-Settings   %LOCALAPPDATA%\foxhound\launcher.ini
-Logs       %LOCALAPPDATA%\foxhound\logs   (attach the newest to a bug report)
-Caches     %LOCALAPPDATA%\victory\cache   (shaders and pipelines; safe to delete)
-Saves      %LOCALAPPDATA%\victory\data
-Controls   %LOCALAPPDATA%\foxhound\controls.txt
+Settings  %LOCALAPPDATA%\foxhound-rtx2060s\launcher.ini
+Logs      %LOCALAPPDATA%\foxhound-rtx2060s\logs
+Controls  %LOCALAPPDATA%\foxhound-rtx2060s\controls.txt
+Caches    %LOCALAPPDATA%\victory\cache
+Saves     %LOCALAPPDATA%\victory\data
 
-Known problems are listed in the release notes and the repository's README.
+This is an unofficial personal fork and is not affiliated with the game
+developer, Microsoft/Xbox, NVIDIA, or the original Foxhound maintainer.
+The source is GPL-3.0-or-later; see LICENSE and THIRD_PARTY_NOTICES.md.

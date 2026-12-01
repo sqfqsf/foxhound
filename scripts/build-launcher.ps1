@@ -39,5 +39,7 @@ if ($Package) {
     $zip = "$dir.zip"
     Remove-Item $zip -ErrorAction SilentlyContinue
     Compress-Archive -Path (Join-Path $dir '*') -DestinationPath $zip
-    Get-ChildItem $dir, $zip | ForEach-Object { '{0,12:N0}  {1}  {2}' -f $_.Length, (Get-FileHash $_.FullName -Algorithm SHA256).Hash, $_.Name }
+    $archive = Get-Item $zip
+    $archiveHash = (Get-FileHash $zip -Algorithm SHA256).Hash
+    '{0,12:N0}  {1}  {2}' -f $archive.Length, $archiveHash, $archive.Name
 }
