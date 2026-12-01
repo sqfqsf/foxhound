@@ -1481,10 +1481,18 @@ static TO_SETTLE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsiz
 /// safely be handled without it.
 fn unlocked() -> bool {
     #[cfg(test)]
-    if UNLOCKED_IN_TEST.get() {
-        return true;
+    {
+        if UNLOCKED_IN_TEST.get() {
+            return true;
+        }
+        // Keep the test suite's default unchanged; the production profile
+        // enables the lock-free path, while tests opt in explicitly.
+        crate::asked_for!("VICTORY_FAULT_UNLOCKED")
     }
-    crate::toggled!("VICTORY_FAULT_UNLOCKED")
+    #[cfg(not(test))]
+    {
+        crate::toggled!("VICTORY_FAULT_UNLOCKED")
+    }
 }
 
 #[cfg(test)]
