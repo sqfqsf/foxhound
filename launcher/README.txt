@@ -27,8 +27,12 @@ Engine changes in this experimental build
 3. Guarded-memory write faults use the engine's lock-free opening path by
    default. The existing locked fallback remains for aliases/protection
    transitions that cannot safely use the lock-free path.
+4. Copy-back landing uses two worker lanes by default on a six-logical-thread
+   CPU instead of the previous serial setting. Larger CPUs scale to at most
+   four lanes. Set VICTORY_LAND_THREADS=1 to restore serial landing or choose
+   another explicit worker count.
 
-These changes target CPU/GPU overlap and synchronization overhead. They are
+These changes target CPU/GPU overlap, copy-back parallelism and synchronization overhead. They are
 not a promise of a 2x FPS increase. They are based on optimization paths
 already present in the upstream source but previously opt-in; this fork
 changes their production defaults. They have passed the build's automated
