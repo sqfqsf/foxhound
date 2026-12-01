@@ -47,20 +47,12 @@ pub(crate) fn on() -> bool {
     })
 }
 
-/// Default landing workers: about one per four logical processors, rounded up.
-/// Six-thread CPUs get two workers rather than one; twelve- and sixteen-thread
-/// systems keep the existing three- and four-worker defaults. An explicit
-/// `VICTORY_LAND_THREADS` setting still overrides this heuristic.
-fn default_threads(processors: usize) -> usize {
-    processors.div_ceil(4).clamp(1, 4)
-}
-
 /// How many threads land, the relay's own counted (`VICTORY_LAND_THREADS`).
 fn threads() -> usize {
     static THREADS: OnceLock<usize> = OnceLock::new();
     *THREADS.get_or_init(|| {
         let asked = std::env::var("VICTORY_LAND_THREADS").ok().and_then(|v| v.trim().parse().ok());
-        asked.unwrap_or_else(|| std::thread::available_parallelism().map_or(2, |n| default_threads(n.get()))).clamp(1, 16)
+        asked.unwrap_or_else(|| std::thread::available_parallelism().map_or(2, |n| n.get() / 4).clamp(1, 4)).clamp(1, 16)
     })
 }
 
@@ -701,16 +693,3 @@ fn for_pages(title: usize, parts: &[(usize, usize)], mut f: impl FnMut(usize, us
 
 #[cfg(test)]
 mod tests;
-
-
-#[cfg(test)]
-mod landing_thread_tests {
-    #[test]
-    fn defaults_scale_for_six_thread_and_larger_cpus() {
-        assert_eq!(super::default_threads(4), 1);
-        assert_eq!(super::default_threads(6), 2);
-        assert_eq!(super::default_threads(8), 2);
-        assert_eq!(super::default_threads(12), 3);
-        assert_eq!(super::default_threads(16), 4);
-    }
-}
