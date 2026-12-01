@@ -2,7 +2,7 @@ name: Build RTX 2060 SUPER Windows package
 
 on:
   push:
-    branches: [spyfish-rtx2060s-tune]
+    branches: [spyfish-rtx2060s-tune, spyfish-root-engine]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -51,7 +51,7 @@ jobs:
       - name: Upload launch-ready ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: foxhound-rtx2060s-windows-x64
+          name: foxhound-rtx2060s-root-engine-experimental
           path: target/foxhound-windows-x64.zip
           if-no-files-found: error
           retention-days: 14
