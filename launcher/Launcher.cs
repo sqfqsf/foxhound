@@ -446,11 +446,11 @@ namespace Foxhound
         {
             string cardText = card.Gb > 0 ? string.Format("{0}, {1:0.#} GB", card.Name, card.Gb) : "not found";
             return new Opt[] {
-                new Opt("resolution", "Resolution", false, "1440",
+                new Opt("resolution", "Resolution", false, "1080",
                     new string[] { "1080", "1440", "4k" },
                     new string[] { "1080p class: Series S profile (lightest)", "1440p: Series X profile (tested)", "4K: Series X profile" },
                     "The console profile the title is told it runs on, and its output size. Series S: the title's own low-resolution scene (1080p output), the lightest on the card's memory; for cards under 12 GB, with DLSS and Frame Generation as on Series X. 1440p on the Series X profile is the tested choice. 4K is the profile's stock output (scene 1440p unless DLSS sets it)."),
-                new Opt("dlss", "DLSS", false, "balanced",
+                new Opt("dlss", "DLSS", false, "performance",
                     new string[] { "off", "dlaa", "quality", "balanced", "performance" },
                     new string[] { "Off (the title's own upscaling)", "DLAA (scene at full size)", "Quality (scene at 67%)", "Balanced (scene at 58%)", "Performance (scene at 50%)" },
                     "NVIDIA RTX cards, both profiles (on Series S it takes the place of the title's own upscaling to 1080p). Needs the folder of NVIDIA's Streamline SDK (set above; NVIDIA's licence does not let it be shipped here). A smaller scene is less work for the card; where the processor is the limit it changes nothing."),
@@ -542,7 +542,7 @@ namespace Foxhound
             "VICTORY_PLACED_ORDER", "VICTORY_FRAMEGEN_FRAMES", "VICTORY_DATA_DIR", "VICTORY_GAMERTAG", "VICTORY_TEARING", "VICTORY_FSR_FRAMEGEN", "VICTORY_LEAVE_OUT", "VICTORY_HELPER_PRIORITY", "VICTORY_FG_RECT", "VICTORY_FG_BARS_CLEAR", "VICTORY_BCPACK_SAMPLES",
         };
 
-        public static bool SeriesS(Store s) { return s.Get("resolution", "1440") == "1080"; }
+        public static bool SeriesS(Store s) { return s.Get("resolution", "1080") == "1080"; }
 
         public static readonly string CaptureDir = Path.Combine(Store.Dir, "captures");
 
@@ -575,9 +575,9 @@ namespace Foxhound
         {
             Dictionary<string, string> env = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (string kv in Base) { int eq = kv.IndexOf('='); env[kv.Substring(0, eq)] = kv.Substring(eq + 1); }
-            string res = s.Get("resolution", "1440");
+            string res = s.Get("resolution", "1080");
             if (res == "1440") env["VICTORY_NATIVE_1440P"] = "1";
-            string dlss = s.Get("dlss", "balanced");
+            string dlss = s.Get("dlss", "performance");
             if (dlss != "off" && DlssUsable(s, card))
             {
                 env["VICTORY_DLSS"] = "1";
