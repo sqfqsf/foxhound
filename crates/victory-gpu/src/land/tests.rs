@@ -4,7 +4,8 @@ use windows_sys::Win32::System::Memory::{CreateFileMappingW, FILE_MAP_WRITE, Map
 
 #[test]
 fn landing_worker_count_keeps_small_cpus_parallel_without_a_large_pool() {
-    assert_eq!(default_threads(1), 2);
+    assert_eq!(default_threads(1), 1);
+    assert_eq!(default_threads(2), 1);
     assert_eq!(default_threads(4), 2);
     assert_eq!(default_threads(6), 2);
     assert_eq!(default_threads(8), 3);
