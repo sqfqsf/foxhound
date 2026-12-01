@@ -56,7 +56,11 @@ pub(crate) fn on() -> bool {
 /// merge while one helper works, without occupying a large worker pool.
 /// Explicit `VICTORY_LAND_THREADS` remains the override.
 fn default_threads(logical: usize) -> usize {
-    logical.div_ceil(3).clamp(2, 4)
+    if logical <= 2 {
+        1
+    } else {
+        logical.div_ceil(3).clamp(2, 4)
+    }
 }
 
 fn threads() -> usize {
