@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: spyfish-rtx2060s-package
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
