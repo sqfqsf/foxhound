@@ -3152,15 +3152,20 @@ fn relay_exact() -> bool {
     *ON.get_or_init(|| relay() && std::env::var_os("VICTORY_RELAY").is_none_or(|v| v == "2"))
 }
 
-/// Whether the pieces the relay fetches from the card's memory come over the
-/// card's copy queue (`VICTORY_RELAY_COPY=1`) and not over the queue that
-/// draws.
+/// Whether the relay fetches shader-written data through a dedicated D3D12
+/// copy queue instead of the drawing queue. Enabled by default for this
+/// experimental engine profile; set `VICTORY_RELAY_COPY=0` to opt out.
 ///
 /// On the drawing queue a fetch runs behind whatever was sent meanwhile,
 /// and with the relay that is most of a frame: the thread that lands flights
 /// stood 48 ms of a 120 ms frame waiting for seven fetches of 94 MB in all,
 /// a few milliseconds of copying, and everything that waits for a landing
 /// (the title's fences, reads of memory flights may write) waited with it.
+///
+/// The dedicated queue lets the read-back run beside later drawing
+/// submissions. If the driver cannot create a copy queue, the caller falls
+/// back to the drawing queue; the optimization is never required for
+/// correctness.
 ///
 /// What changes: the fetch runs when its flights are done and beside later
 /// submissions, so of the sends of title bytes it is only known to have run
@@ -3170,7 +3175,7 @@ fn relay_exact() -> bool {
 /// may be in what is fetched, as before.
 fn relay_copy() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("VICTORY_RELAY_COPY").is_some_and(|v| v == "1"))
+    *ON.get_or_init(|| std::env::var_os("VICTORY_RELAY_COPY").is_none_or(|v| v != "0"))
 }
 
 /// Told when something joins [`LINE`], for the thread that lands flights
@@ -3349,17 +3354,15 @@ pub(crate) fn off_line() -> bool {
     crate::asked_for!("VICTORY_OFF_LINE") && split_send()
 }
 
-/// Whether a submission's preparing and its sending are done by two threads
-/// in a row (opt-in with `VICTORY_SUBMIT_SPLIT=1`; unset or anything else:
-/// one thread does both, exactly as before): the line's thread prepares the
-/// next submission while [`sender`] sends this one. Only with the relay's
-/// second stage, its fetches on the copy queue and the sends taken at
-/// preparing (`relay_exact`, `relay_copy` = `VICTORY_RELAY_COPY=1`,
-/// `send::own`); without any of those the switch does nothing. The copy
-/// queue must really be there ([`Host::relay_copying`]): if the card gave
-/// none, the fetches go to the drawing queue, and one of those takes every
-/// flight in the line as given to the queue already (`line().target`,
-/// [`QUEUE_ORDER`]), which a published one is not until it is sent.
+/// Whether preparing the next submission and sending the previous one are
+/// split across two threads. Enabled by default in this experimental engine
+/// profile when all safety/capability prerequisites are present; set
+/// `VICTORY_SUBMIT_SPLIT=0` to use the original single-threaded path.
+///
+/// This only activates with the relay's exact stage, the dedicated copy
+/// queue, per-submission send buffers and a successfully created D3D12 copy
+/// queue. Otherwise the original path is retained. The sender serializes
+/// published submissions in order and owns their queue submission/signals.
 ///
 /// Ported from Biskwit/VIctory-reloaded (commit d5bd9d8, "perf(host): prepare
 /// a submission while one is sent", GPL-3.0-or-later), where it is on by
@@ -3413,13 +3416,10 @@ pub(crate) fn off_line() -> bool {
 /// from [`SENDS`] and does every one; a failed send or signal, a lost card or
 /// a panic on it is [`fail`], as on the one thread before.
 fn split_send() -> bool {
-    // With `VICTORY_AB` naming it (diagnostics builds) it goes on and off
-    // while the title runs; a submission sent here first waits for those
-    // published ([`wait_sent`]).
-    // The copy queue is asked for last: only a run with the switch on makes
-    // it here, before the first submission is published, and the answer
-    // stays (the thread that lands flights takes the same one).
-    crate::asked_for!("VICTORY_SUBMIT_SPLIT")
+    // The copy queue is asked for before anything is published. If any
+    // prerequisite is unavailable, this returns false and the original
+    // single-threaded submit path remains in use.
+    crate::toggled!("VICTORY_SUBMIT_SPLIT")
         && relay_exact()
         && relay_copy()
         && send::own()
