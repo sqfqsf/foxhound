@@ -3,6 +3,8 @@ name: Build RTX 2060 SUPER Windows package
 on:
   push:
     branches: [spyfish-rtx2060s-tune]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
