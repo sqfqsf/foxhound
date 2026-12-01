@@ -48,11 +48,22 @@ pub(crate) fn on() -> bool {
 }
 
 /// How many threads land, the relay's own counted (`VICTORY_LAND_THREADS`).
+///
+/// The old quarter-of-logical-processors rule selected one thread on a
+/// six-thread CPU, which made `Pool::each` serial (one is the caller; no
+/// helper is spawned). The copy-back path handles many independent 64 KiB
+/// pieces, so on a six-thread PC two lanes let the relay's waiting thread
+/// merge while one helper works, without occupying a large worker pool.
+/// Explicit `VICTORY_LAND_THREADS` remains the override.
+fn default_threads(logical: usize) -> usize {
+    logical.div_ceil(3).clamp(2, 4)
+}
+
 fn threads() -> usize {
     static THREADS: OnceLock<usize> = OnceLock::new();
     *THREADS.get_or_init(|| {
         let asked = std::env::var("VICTORY_LAND_THREADS").ok().and_then(|v| v.trim().parse().ok());
-        asked.unwrap_or_else(|| std::thread::available_parallelism().map_or(2, |n| n.get() / 4).clamp(1, 4)).clamp(1, 16)
+        asked.unwrap_or_else(|| std::thread::available_parallelism().map_or(2, |n| default_threads(n.get()))).clamp(1, 16)
     })
 }
 
