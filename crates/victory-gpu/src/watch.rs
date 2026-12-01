@@ -1461,8 +1461,9 @@ static OPENED: Mutex<Vec<Opened>> = Mutex::new(Vec::new());
 static TO_SETTLE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// Whether a write fault opens a guarded block without the guards' lock
-/// (`VICTORY_FAULT_UNLOCKED=1`; off unless asked for, or flipped while the
-/// title runs by `VICTORY_AB`).
+/// (`VICTORY_FAULT_UNLOCKED=0` opts out; enabled by default in this
+/// experimental engine profile and switchable by `VICTORY_AB` in diagnostic
+/// builds).
 ///
 /// Under the lock the title's threads waited for it more than they did
 /// anything else in a fault: of 281 ms in the handler in 14 frames of play
@@ -1475,13 +1476,15 @@ static TO_SETTLE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsiz
 /// ([`settle`]); [`OPENING`] says why that misses nothing. A fault on a
 /// block another thread is opening waits for that one (100 microseconds at
 /// most), and one with every view of its page to open
-/// (`VICTORY_OPEN_ONE_VIEW=0`) goes the locked way.
+/// (`VICTORY_OPEN_ONE_VIEW=0`) goes the locked way. The path still falls
+/// back to the locked handler if an alias or protection transition cannot
+/// safely be handled without it.
 fn unlocked() -> bool {
     #[cfg(test)]
     if UNLOCKED_IN_TEST.get() {
         return true;
     }
-    crate::asked_for!("VICTORY_FAULT_UNLOCKED")
+    crate::toggled!("VICTORY_FAULT_UNLOCKED")
 }
 
 #[cfg(test)]
